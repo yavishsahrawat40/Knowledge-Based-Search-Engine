@@ -46,7 +46,6 @@ def read_root():
 
 @app.post("/ingest", tags=["Document Ingestion"])
 async def ingest_files(files: List[UploadFile] = File(...)):
-    # ... (Keep the existing /ingest endpoint code as is) ...
     if not files:
         raise HTTPException(status_code=400, detail="No files were uploaded.")
 

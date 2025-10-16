@@ -10,7 +10,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 # Define the path for the persistent vector database
-CHROMA_DB_PATH = "./chroma_db" # Renamed for consistency with previous steps
+CHROMA_DB_PATH = "./chroma_db" 
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
 
 def ingest_documents(doc_paths: list[str]):
@@ -25,13 +25,8 @@ def ingest_documents(doc_paths: list[str]):
     if os.path.exists(CHROMA_DB_PATH):
         logger.info(f"Loading existing vector database from {CHROMA_DB_PATH}")
         vectordb = Chroma(persist_directory=CHROMA_DB_PATH, embedding_function=embeddings)
-        # Get the set of already ingested source file paths
-        # --- THIS IS THE CORRECTED PART ---
-        # Get the list of metadata dictionaries
         existing_metadatas = vectordb.get().get('metadatas', [])
-        # Extract the 'source' from each metadata dictionary
         existing_files = set(meta.get('source') for meta in existing_metadatas if meta)
-        # --- END OF CORRECTION ---
         logger.info(f"Found {len(existing_files)} existing documents in the database.")
     else:
         logger.info("Initializing new vector database.")
@@ -80,9 +75,6 @@ def ingest_documents(doc_paths: list[str]):
     else:
         # Add new documents to the existing DB
         vectordb.add_documents(documents=splits)
-
-    # The Chroma client now automatically persists on creation/addition
-    # vectordb.persist() is not strictly necessary with recent versions but is safe to keep
 
     logger.info(f"Successfully ingested {len(documents)} new pages, split into {len(splits)} chunks.")
     logger.info(f"Vector database persisted at: {CHROMA_DB_PATH}")
