@@ -18,8 +18,8 @@ The application consists of a FastAPI backend for document processing and a Stre
 
 1.  **Clone the repository:**
     ```bash
-    git clone <your-repo-url>
-    cd knowledge-base-search-engine
+    git clone https://github.com/yavishsahrawat40/Knowledge-Based-Search-Engine
+    cd knowledge-based-search-engine
     ```
 
 2.  **Create and activate a Conda environment:**
