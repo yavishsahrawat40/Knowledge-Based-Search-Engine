@@ -1,5 +1,6 @@
 import os
 import logging
+from pathlib import Path
 from langchain_community.document_loaders import PyPDFLoader, TextLoader
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -10,7 +11,8 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 # Define the path for the persistent vector database
-CHROMA_DB_PATH = "./chroma_db" 
+BASE_DIR = Path(__file__).resolve().parent
+CHROMA_DB_PATH = str(BASE_DIR / "chroma_db")
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
 
 def ingest_documents(doc_paths: list[str]):

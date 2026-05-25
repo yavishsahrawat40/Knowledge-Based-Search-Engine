@@ -1,19 +1,80 @@
-import streamlit as st
+import re
+
 import requests
-import time
+import streamlit as st
+
 
 # --- Page Configuration ---
 st.set_page_config(
     page_title="KnowledgeBase Search Engine",
-    page_icon="📚",
-    layout="wide"
+    page_icon=":books:",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+st.markdown(
+    """
+    <style>
+    .stDeployButton {
+        display: none;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
 # --- Backend API URL ---
 API_URL = "http://127.0.0.1:8000"
 
+
+def format_answer(answer: str) -> str:
+    """Clean up common LLM output so Streamlit can render it as Markdown."""
+    if not answer:
+        return "No answer found."
+
+    answer = answer.strip()
+    answer = re.sub(r"\s+(Additionally,|It's worth noting)", r"\n\n\1", answer)
+    answer = re.sub(r"\s+\*\s+", "\n- ", answer)
+
+    formatted_lines = []
+    previous_was_blank = False
+
+    for raw_line in answer.replace("\r\n", "\n").split("\n"):
+        line = raw_line.strip()
+
+        if not line:
+            if not previous_was_blank:
+                formatted_lines.append("")
+            previous_was_blank = True
+            continue
+
+        if line.startswith("* "):
+            line = f"- {line[2:].strip()}"
+
+        if line.endswith(":") and formatted_lines and formatted_lines[-1] != "":
+            formatted_lines.append("")
+
+        formatted_lines.append(line)
+        previous_was_blank = False
+
+    return "\n".join(formatted_lines).strip()
+
+
+def render_sources(sources: list[dict]) -> str:
+    if not sources:
+        return ""
+
+    source_lines = ["", "---", "#### Sources"]
+    for source in sources:
+        source_name = source.get("source", "Unknown")
+        page = source.get("page", "N/A")
+        source_lines.append(f"- **{source_name}** (Page: {page})")
+
+    return "\n".join(source_lines)
+
+
 # --- UI Components ---
-st.title("📚 KnowledgeBase Search Engine")
+st.title("KnowledgeBase Search Engine")
 st.caption("Upload your documents and ask questions about their content.")
 
 # Initialize session state for chat history
@@ -41,7 +102,10 @@ with st.sidebar:
                     else:
                         st.error(f"Error: {response.status_code} - {response.text}")
                 except requests.exceptions.ConnectionError:
-                    st.error("Connection Error: Could not connect to the backend. Is the FastAPI server running?")
+                    st.error(
+                        "Connection Error: Could not connect to the backend. "
+                        "Is the FastAPI server running?"
+                    )
         else:
             st.warning("Please upload at least one PDF file.")
 
@@ -68,22 +132,10 @@ if prompt := st.chat_input("Ask a question about your documents..."):
 
                 if response.status_code == 200:
                     answer_data = response.json()
-                    answer = answer_data.get("answer", "No answer found.")
+                    answer = format_answer(answer_data.get("answer", "No answer found."))
                     sources = answer_data.get("sources", [])
-
-                    # Simulate a streaming effect for better UX
-                    for chunk in answer.split():
-                        full_response += chunk + " "
-                        time.sleep(0.05)
-                        message_placeholder.markdown(full_response + "▌")
+                    full_response = f"{answer}{render_sources(sources)}"
                     message_placeholder.markdown(full_response)
-                    
-                    # Display sources if available
-                    if sources:
-                        st.markdown("---")
-                        st.subheader("Sources:")
-                        for source in sources:
-                            st.markdown(f"- **{source.get('source')}** (Page: {source.get('page', 'N/A')})")
                 else:
                     full_response = f"Error: {response.status_code} - {response.text}"
                     message_placeholder.markdown(full_response)
@@ -91,5 +143,5 @@ if prompt := st.chat_input("Ask a question about your documents..."):
             except requests.exceptions.ConnectionError:
                 full_response = "Connection Error: Could not connect to the backend."
                 message_placeholder.markdown(full_response)
-        
+
     st.session_state.messages.append({"role": "assistant", "content": full_response})

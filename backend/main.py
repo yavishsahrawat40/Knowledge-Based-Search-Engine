@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from typing import List
 
 from ingestion import ingest_documents
-from rag_core import initialize_rag_pipeline, answer_query
+from rag_core import initialize_rag_pipeline, is_rag_pipeline_initialized, answer_query
 
 # --- Configuration ---
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -82,7 +82,7 @@ async def ingest_files(files: List[UploadFile] = File(...)):
 
     logger.info("Ingestion successful.")
     # Re-initialize the pipeline to pick up new documents
-    initialize_rag_pipeline()
+    initialize_rag_pipeline(force_reload=True)
     return {"status": "success", "message": f"Successfully ingested {len(saved_file_paths)} file(s)."}
 
 @app.post("/query", tags=["Question Answering"], response_model=QueryResponse)
@@ -90,6 +90,12 @@ async def query_knowledge_base(request: QueryRequest):
     """
     Endpoint to ask a question to the knowledge base.
     """
+    if not is_rag_pipeline_initialized():
+        raise HTTPException(
+            status_code=503,
+            detail="Knowledge base is not ready. Please ingest one or more PDF documents first.",
+        )
+
     try:
         result = answer_query(request.question)
         return result

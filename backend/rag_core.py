@@ -1,5 +1,6 @@
 import os
 import logging
+from pathlib import Path
 from dotenv import load_dotenv
 
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -17,7 +18,8 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 # Constants
-CHROMA_DB_PATH = "./chroma_db"
+BASE_DIR = Path(__file__).resolve().parent
+CHROMA_DB_PATH = str(BASE_DIR / "chroma_db")
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
 LLM_MODEL_NAME = "gpt-3.5-turbo"
 
@@ -25,23 +27,30 @@ LLM_MODEL_NAME = "gpt-3.5-turbo"
 # Global variable for the RAG chain to avoid re-initializing on every call
 rag_chain = None
 
-def initialize_rag_pipeline():
+def initialize_rag_pipeline(force_reload: bool = False) -> bool:
     """
     Initializes the RAG pipeline by setting up the vector store, retriever, and LLM chain.
+
+    Returns True when the pipeline is ready, or False when no vector database
+    exists yet. This lets the API start before the first document upload.
     """
     global rag_chain
     
-    if rag_chain is not None:
+    if rag_chain is not None and not force_reload:
         logger.info("RAG pipeline is already initialized.")
-        return
+        return True
+
+    if force_reload:
+        rag_chain = None
 
     try:
-        # 1. Initialize Embeddings
-        embeddings = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_NAME)
-
-        # 2. Load the Vector Store
+        # 1. Load the Vector Store
         if not os.path.exists(CHROMA_DB_PATH):
-            raise FileNotFoundError(f"Vector database not found at {CHROMA_DB_PATH}. Please ingest documents first.")
+            logger.warning(f"Vector database not found at {CHROMA_DB_PATH}. Upload documents to create it.")
+            return False
+
+        # 2. Initialize Embeddings
+        embeddings = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_NAME)
         
         vectordb = Chroma(persist_directory=CHROMA_DB_PATH, embedding_function=embeddings)
         
@@ -76,10 +85,15 @@ def initialize_rag_pipeline():
         )
         
         logger.info("RAG pipeline initialized successfully.")
+        return True
 
     except Exception as e:
         logger.error(f"Failed to initialize RAG pipeline: {e}")
         raise
+
+def is_rag_pipeline_initialized() -> bool:
+    """Returns whether the RAG pipeline is ready to answer questions."""
+    return rag_chain is not None
 
 def answer_query(question: str) -> dict:
     """
